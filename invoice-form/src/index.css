@@ -1,0 +1,11 @@
+/* Always light, so the bot's screenshots match whatever the system theme is. */
+:root {
+  color-scheme: light;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: #111827;
+  background: #f3f4f6;
+}
+
+body {
+  margin: 0;
+}
