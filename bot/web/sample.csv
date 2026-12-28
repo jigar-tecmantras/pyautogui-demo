@@ -1,0 +1,4 @@
+invoice_no,customer,date,item,qty,rate
+INV-101,Rahul Traders,28-12-2026,Website Design,1,15000
+INV-102,Priya Stores,28-12-2026,Logo Design,2,3000
+INV-103,Amit Electronics,28-12-2026,SEO Service,1,8000

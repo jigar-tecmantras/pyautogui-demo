@@ -12,19 +12,17 @@ import pyautogui
 
 from dialogs import show_dialog
 
-# --server: run on a server's virtual screen (Railway). Popups are still shown.
-# --auto: same, but without popups, because nobody is watching (GitHub Actions).
+# "python main.py --auto" runs on a server's virtual screen, without popups.
 AUTO = "--auto" in sys.argv
-SERVER = AUTO or "--server" in sys.argv
 
 BOT_DIR = Path(__file__).resolve().parent
 CSV_FILE = BOT_DIR / "invoices.csv"
 # The server has a different font, so it needs its own screenshots.
-IMAGES_DIR = BOT_DIR / "images" / ("server" if SERVER else "laptop")
+IMAGES_DIR = BOT_DIR / "images" / ("server" if AUTO else "laptop")
 OUTPUT_DIR = BOT_DIR / "output"
 DOWNLOADS_DIR = Path.home() / "Downloads"
 FORM_URL = "https://pyautogui-demo.vercel.app"
-SEARCH_SECONDS = 30 if SERVER else 10
+SEARCH_SECONDS = 30 if AUTO else 10
 DOWNLOAD_SECONDS = 10
 
 # Same order as the fields in the form.
@@ -72,23 +70,22 @@ def open_server_browser():
 
 def open_form(pending_count):
     """B2: ask first, then open the form. Returns False if the user cancels."""
-    if not AUTO:
-        confirmed = show_dialog(
-            "Start the invoice bot?",
-            f"Pending invoices: {pending_count}\n\n"
-            "Do not touch the mouse or keyboard while it is running. "
-            "To stop it, move the mouse to a corner of the screen.",
-            kind="question",
-            ok_text="Start Bot",
-            cancel_text="Cancel",
-        )
-        if not confirmed:
-            return False
-
-    if SERVER:
+    if AUTO:
         open_server_browser()
-    else:
-        webbrowser.open(FORM_URL)
+        return True
+
+    confirmed = show_dialog(
+        "Start the invoice bot?",
+        f"Pending invoices: {pending_count}\n\n"
+        "Do not touch the mouse or keyboard while it is running. "
+        "To stop it, move the mouse to a corner of the screen.",
+        kind="question",
+        ok_text="Start Bot",
+        cancel_text="Cancel",
+    )
+    if not confirmed:
+        return False
+    webbrowser.open(FORM_URL)
     return True
 
 
@@ -141,10 +138,13 @@ def wait_for_pdf(row, old_pdfs):
 
 def save_status(rows):
     """B7: write all rows back to the CSV with their latest status."""
-    with CSV_FILE.open("w", newline="", encoding="utf-8") as file:
+    # Write a copy and swap it in, so the web page never reads a half-written file.
+    new_file = CSV_FILE.with_suffix(".tmp")
+    with new_file.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=rows[0].keys(), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+    new_file.replace(CSV_FILE)
 
 
 def main():

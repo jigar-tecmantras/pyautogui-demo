@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoice Bot</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font: 16px/1.5 system-ui, sans-serif;
+        color: #111827;
+        background: #f3f4f6;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { max-width: 1320px; margin: 0 auto; padding: 24px 16px; }
+      h1 { margin: 0; font-size: 26px; }
+      h2 { margin: 0 0 12px; font-size: 18px; }
+      .intro { margin: 4px 0 20px; color: #4b5563; }
+      .layout { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 16px; align-items: start; }
+      @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+      .card { margin-bottom: 16px; padding: 20px; background: #fff; border: 1px solid #d1d5db; border-radius: 10px; }
+
+      .drop { display: block; padding: 24px 16px; text-align: center; border: 2px dashed #9ca3af; border-radius: 8px; cursor: pointer; }
+      .drop:hover, .drop.over { border-color: #1d4ed8; background: #eff6ff; }
+      .drop:focus-within { outline: 3px solid #93c5fd; }
+      .drop strong { color: #1d4ed8; }
+      .drop input { position: absolute; opacity: 0; pointer-events: none; }
+      .hint { margin: 10px 0 0; font-size: 14px; color: #4b5563; }
+      .errors { margin: 12px 0 0; padding: 10px 12px 10px 30px; font-size: 14px; color: #991b1b; background: #fef2f2; border-radius: 6px; }
+
+      .message { margin: 0 0 14px; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+      button, .button { padding: 10px 18px; font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #1d4ed8; border: 0; border-radius: 6px; cursor: pointer; }
+      button:hover, .button:hover { background: #1e40af; }
+      button.stop { background: #b91c1c; }
+      button.stop:hover { background: #991b1b; }
+
+      ul.rows { margin: 16px 0 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; }
+      ul.rows li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid #e5e7eb; }
+      ul.rows b { display: block; overflow-wrap: anywhere; }
+      ul.rows small { color: #4b5563; overflow-wrap: anywhere; }
+      .badge { flex: none; padding: 2px 10px; font-size: 13px; font-weight: 600; border-radius: 99px; color: #374151; background: #e5e7eb; }
+      .badge.done { color: #166534; background: #dcfce7; }
+      .badge.failed { color: #991b1b; background: #fee2e2; }
+
+      .screen { position: relative; aspect-ratio: 1280 / 800; overflow: hidden; background: #111827; border-radius: 8px; }
+      #screen { width: 100%; height: 100%; }
+      #cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #d1d5db; background: #111827; }
+    </style>
+  </head>
+  <body>
+    <h1>Invoice Bot</h1>
+    <p class="intro">Upload a CSV, watch the bot fill the form, and get the invoice PDFs.</p>
+
+    <div class="layout">
+      <div>
+        <section class="card" id="upload-card">
+          <h2>Upload your CSV</h2>
+          <label class="drop" id="drop">
+            <input type="file" id="file" accept=".csv,text/csv" />
+            <strong>Choose a CSV file</strong> or drop it here
+          </label>
+          <p class="hint">
+            Columns: invoice_no, customer, date, item, qty, rate.
+            <a href="sample.csv" download>Download a sample</a>
+          </p>
+          <ul class="errors" id="errors" role="alert" hidden></ul>
+        </section>
+
+        <section class="card" id="job-card" hidden>
+          <h2 id="title"></h2>
+          <p class="message" id="message" aria-live="polite"></p>
+          <div class="buttons">
+            <button id="start" hidden>Start Bot</button>
+            <button id="stop" class="stop" hidden>Stop</button>
+            <a id="download" class="button" href="invoices.zip" download hidden>Download ZIP</a>
+          </div>
+          <ul class="rows" id="rows"></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Live screen</h2>
+        <div class="screen">
+          <div id="screen"></div>
+          <div id="cover"></div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module">
+      import RFB from './core/rfb.js'
+
+      const $ = (id) => document.getElementById(id)
+      const plural = (count) => `${count} invoice${count === 1 ? '' : 's'}`
+      let startedHere = false // only the person who pressed Start gets the automatic download
+      let connected = false
+
+      // ---- Live screen ----
+      function connectScreen() {
+        const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
+        const rfb = new RFB($('screen'), `${protocol}://${location.host}/websockify`)
+        rfb.viewOnly = true // so nobody's mouse can disturb the bot
+        rfb.scaleViewport = true
+        rfb.addEventListener('connect', () => { connected = true })
+        rfb.addEventListener('disconnect', () => {
+          connected = false
+          setTimeout(connectScreen, 3000)
+        })
+      }
+
+      // ---- Page ----
+      function showErrors(errors) {
+        const shown = errors.slice(0, 8)
+        if (errors.length > shown.length) shown.push(`And ${errors.length - shown.length} more.`)
+        $('errors').replaceChildren(...shown.map((text) => {
+          const item = document.createElement('li')
+          item.textContent = text
+          return item
+        }))
+        $('errors').hidden = errors.length === 0
+      }
+
+      function describe(state, total, done, failed) {
+        const left = total - done
+        if (state === 'ready') return ['Start the bot?', `${plural(total)} found in your CSV.`]
+        if (state === 'running') return ['The bot is working', `${done + failed} of ${total} finished. Watch it type on the live screen.`]
+        if (state === 'stopped') return ['Stopped', `${plural(done)} created, ${left} left.`]
+        if (left === 0) return ['All invoices are ready', `${plural(done)} created. The ZIP has the PDFs and your CSV.`]
+        return ['Finished with errors', `${plural(done)} created, ${left} not created. Press Try Again to run only those.`]
+      }
+
+      function show({ state, rows }) {
+        const done = rows.filter((row) => row.status === 'done').length
+        const failed = rows.filter((row) => row.status === 'failed').length
+        const running = state === 'running'
+
+        $('upload-card').hidden = running
+        $('job-card').hidden = state === 'idle'
+        ;[$('title').textContent, $('message').textContent] = describe(state, rows.length, done, failed)
+        $('start').hidden = running || done === rows.length
+        $('start').textContent = { ready: 'Start Bot', stopped: 'Continue' }[state] ?? 'Try Again'
+        $('stop').hidden = !running
+        $('download').hidden = running || done === 0
+
+        $('cover').hidden = running && connected
+        $('cover').textContent = running ? 'Connecting to the screen...' : 'The bot appears here after you press Start Bot.'
+
+        $('rows').replaceChildren(...rows.map((row) => {
+          const item = document.createElement('li')
+          const text = document.createElement('div')
+          const name = document.createElement('b')
+          const detail = document.createElement('small')
+          const badge = document.createElement('span')
+          name.textContent = `${row.invoice_no} · ${row.customer}`
+          detail.textContent = `${row.item} · ${row.qty} × Rs. ${row.rate}`
+          badge.textContent = { done: 'Done', failed: 'Failed' }[row.status] ?? 'Waiting'
+          badge.className = `badge ${row.status}`
+          text.append(name, detail)
+          item.append(text, badge)
+          return item
+        }))
+
+        if (!running && state !== 'ready' && startedHere) {
+          startedHere = false
+          if (done > 0) $('download').click()
+        }
+      }
+
+      async function send(path, body) {
+        try {
+          const response = await fetch(path, { method: 'POST', headers: { 'X-Invoice-Bot': '1' }, body })
+          const result = await response.json()
+          showErrors(result.errors ?? [])
+          if (response.ok) show(result)
+          return response.ok
+        } catch {
+          showErrors(['Could not reach the server. Please try again.'])
+          return false
+        }
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch('/api/status')
+          if (response.ok) show(await response.json())
+        } catch {
+          // The next refresh tries again.
+        }
+        setTimeout(refresh, 1000)
+      }
+
+      $('file').addEventListener('change', async () => {
+        const [file] = $('file').files
+        if (file) await send('/api/upload', file)
+        $('file').value = '' // so the same file can be chosen again
+      })
+      $('start').addEventListener('click', async () => {
+        startedHere = await send('/api/start')
+      })
+      $('stop').addEventListener('click', () => send('/api/stop'))
+
+      for (const type of ['dragover', 'dragleave', 'drop']) {
+        $('drop').addEventListener(type, (event) => {
+          event.preventDefault()
+          $('drop').classList.toggle('over', type === 'dragover')
+          if (type === 'drop' && event.dataTransfer.files[0]) send('/api/upload', event.dataTransfer.files[0])
+        })
+      }
+
+      connectScreen()
+      refresh()
+    </script>
+  </body>
+</html>

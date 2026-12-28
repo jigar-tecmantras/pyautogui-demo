@@ -64,7 +64,8 @@ pyautogui-invoice-demo/
 - [x] `bot/images/`: `laptop/` aur `server/` ke alag screenshots, kyunki dono ka font alag hai
 - [x] Form Vercel par live: https://pyautogui-demo.vercel.app
 - [x] Bot GitHub Actions par (`.github/workflows/invoice-bot.yml`): chal raha hai
-- [ ] Bot Railway par (`bot/railpack.json`, `bot/start.sh`): laptop par test hua, Railway par deploy baaki
+- [x] Bot Railway par (`bot/railpack.json`, `bot/start.sh`)
+- [x] Web page (`bot/server.py`, `bot/web/`): CSV upload, live screen, ZIP download
 - [x] `bot/output/`: pehli PDF aane par bot khud banata hai
 
 **Laptop:** Ubuntu, GNOME, X11, Python 3.10, Node 24, Google Chrome
@@ -145,7 +146,7 @@ venv/bin/python main.py
 
 **GitHub par:** Actions → Invoice bot → Run workflow. PDFs us run ke page par "Artifacts" me milti hain, aur status `invoices.csv` me commit ho jata hai.
 
-**Railway par** (browser me live dikhta hai): service ka Root Directory `/bot`, aur Variables me `DESKTOP_PASSWORD`. Link khol kar username `admin` aur wahi password do. PDFs `/invoices/` par milti hain.
+**Railway par:** https://pyautogui-demo-production.up.railway.app kholo (username `admin`, password Railway ke `DESKTOP_PASSWORD` me). CSV upload karo, Start Bot dabao, bot ko live dekho. PDFs ka ZIP khud download hota hai. Service ka Root Directory `/bot` hai.
 
 Form ka code badalna ho to `invoice-form` me `npm run dev` chalao, aur `bot/main.py` me `FORM_URL` ko `http://localhost:5173` karo.
 

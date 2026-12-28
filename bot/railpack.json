@@ -8,7 +8,6 @@
       "openbox",
       "x11vnc",
       "novnc",
-      "websockify",
       "scrot",
       "chromium",
       "fonts-dejavu-core"
