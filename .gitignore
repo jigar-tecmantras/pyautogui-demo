@@ -3,3 +3,4 @@ node_modules/
 __pycache__/
 .vite/
 bot/output/
+.~lock.*

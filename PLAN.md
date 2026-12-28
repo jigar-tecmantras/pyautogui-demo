@@ -45,6 +45,7 @@ pyautogui-invoice-demo/
     venv/                bot ka Python venv (yahi use karna hai)
     invoices.csv         data
     main.py              PyAutoGUI script
+    dialogs.py           bot ke popup (tkinter)
     images/              field aur button ke screenshots
     output/              taiyar PDFs
   venv/                  extra, khali hai, use nahi hota
@@ -59,11 +60,11 @@ pyautogui-invoice-demo/
 - [x] `invoice-form` Vite project bana, `jspdf` installed
 - [x] `bot/invoices.csv` bani, 3 sample rows ke saath
 - [x] `invoice-form/src/App.jsx`: form bana (A1 se A4), teeno sample rows se test kiya
-
-**Baaki**
-
-- [ ] `bot/main.py`: abhi nahi bani
-- [ ] `bot/images/` aur `bot/output/`: abhi nahi bane
+- [x] `bot/main.py`: B1 se B8 bana, asli desktop par teeno rows chali
+- [x] `bot/images/`: `laptop/` aur `server/` ke alag screenshots, kyunki dono ka font alag hai
+- [x] Form Vercel par live: https://pyautogui-demo.vercel.app
+- [ ] Bot GitHub Actions par (`.github/workflows/invoice-bot.yml`): GitHub par pehla run baaki
+- [x] `bot/output/`: pehli PDF aane par bot khud banata hai
 
 **Laptop:** Ubuntu, GNOME, X11, Python 3.10, Node 24, Google Chrome
 
@@ -87,14 +88,14 @@ Pehle ye banana hai, kyunki bot test karne ke liye chalta hua form chahiye.
 
 ## Part B: Bot (`bot/main.py`)
 
-- [ ] **B1:** CSV padho, `done` wali rows chhodo (`csv`)
-- [ ] **B2:** "Bot start karu?" pucho, phir form kholo (`confirm()`, `webbrowser`)
-- [ ] **B3:** Pehle field ko screen par dhoond kar click karo (`locateCenterOnScreen()`, `click()`)
-- [ ] **B4:** Value type karo, `Tab` dabao, 6 fields tak (`write()`, `press("tab")`)
-- [ ] **B5:** "Download PDF" button dhoond kar click karo (`locateCenterOnScreen()`, `click()`)
-- [ ] **B6:** PDF ka wait karo (max 10 sec), phir `output/` me move karo (`pathlib`, `shutil`)
-- [ ] **B7:** CSV me `done` ya `failed` likho (`csv`)
-- [ ] **B8:** End me "Ho gaya" dikhao (`alert()`)
+- [x] **B1:** CSV padho, `done` wali rows chhodo (`csv`)
+- [x] **B2:** "Start the invoice bot?" pucho, phir form kholo (`show_dialog()`, `webbrowser`)
+- [x] **B3:** Pehle field ko screen par dhoond kar click karo (`locateCenterOnScreen()`, `click()`)
+- [x] **B4:** Value type karo, `Tab` dabao, 6 fields tak (`write()`, `press("tab")`)
+- [x] **B5:** "Download PDF" button dhoond kar click karo (`locateCenterOnScreen()`, `click()`)
+- [x] **B6:** PDF ka wait karo (max 10 sec), phir `output/` me move karo (`pathlib`, `shutil`)
+- [x] **B7:** CSV me `done` ya `failed` likho (`csv`)
+- [x] **B8:** End me result ka popup dikhao (`show_dialog()`)
 
 B3 aur B5 ke liye pehle field aur button ke chhote screenshots `bot/images/` me chahiye. Ye Part A poora hone ke baad lena.
 
@@ -126,25 +127,24 @@ def main():
 - **Date normal text field ho**, browser ka date picker nahi. Usme typing gadbad kar sakti hai.
 - **`Rs.` likhna, `₹` nahi.** PyAutoGUI `₹` theek se type nahi karta, aur jsPDF ke default font me bhi ye nahi hai.
 - **Sirf pehle field par click**, baaki fields `Tab` se. Fixed x, y coordinates use nahi karne.
-- **Browser ka zoom aur theme same rakhna**, warna `images/` wale screenshots match nahi honge.
-- **Downloads me purani `INV-001.pdf` na ho**, warna nayi file `INV-001 (1).pdf` naam se aayegi aur bot purani utha lega.
+- **Browser ka zoom 100% rakhna**, warna `images/` wale screenshots match nahi honge. Font aur rang ka thoda farak chalega (`confidence=0.8`, `opencv-python-headless`).
+- **Downloads me purani `INV-001.pdf` ho to chalega.** Bot sirf nayi aayi file uthata hai, purani wahin rehti hai.
 - **`pyautogui.FAILSAFE` on rakhna.** Mouse ko screen ke corner me le jane se bot ruk jata hai.
 - **Bot chalte waqt mouse/keyboard mat chhuna.**
+- **Bot se pehle Chrome khula rakhna aur uske popup ("Can't update Chrome") band kar dena**, warna typing popup me ja sakti hai.
 
-## Kaise chalana hai (code banne ke baad)
+## Kaise chalana hai
+
+**Laptop par** (form Vercel se khulta hai, `npm run dev` nahi chahiye):
 
 ```bash
-# Terminal 1: form
-cd ~/Documents/pyautogui-invoice-demo/invoice-form
-npm run dev
-
-# Terminal 2: bot
 cd ~/Documents/pyautogui-invoice-demo/bot
-source venv/bin/activate
-python main.py
+venv/bin/python main.py
 ```
 
-Form `http://localhost:5173` par khulega (Vite ka default port).
+**GitHub par:** Actions → Invoice bot → Run workflow. PDFs us run ke page par "Artifacts" me milti hain, aur status `invoices.csv` me commit ho jata hai.
+
+Form ka code badalna ho to `invoice-form` me `npm run dev` chalao, aur `bot/main.py` me `FORM_URL` ko `http://localhost:5173` karo.
 
 ## Testing
 
@@ -156,4 +156,3 @@ Form `http://localhost:5173` par khulega (Vite ka default port).
 
 - Ek invoice me multiple items (`jspdf-autotable`)
 - CSV ki jagah Excel file (`openpyxl`)
-- Button ki image thode farak ke saath dhoondna (`opencv-python`)
