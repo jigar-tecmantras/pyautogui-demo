@@ -1,4 +1,6 @@
+import atexit
 import csv
+import os
 import shutil
 import subprocess
 import sys
@@ -10,17 +12,19 @@ import pyautogui
 
 from dialogs import show_dialog
 
-# "python main.py --auto" runs without popups, for servers with a virtual screen.
+# --server: run on a server's virtual screen (Railway). Popups are still shown.
+# --auto: same, but without popups, because nobody is watching (GitHub Actions).
 AUTO = "--auto" in sys.argv
+SERVER = AUTO or "--server" in sys.argv
 
 BOT_DIR = Path(__file__).resolve().parent
 CSV_FILE = BOT_DIR / "invoices.csv"
 # The server has a different font, so it needs its own screenshots.
-IMAGES_DIR = BOT_DIR / "images" / ("server" if AUTO else "laptop")
+IMAGES_DIR = BOT_DIR / "images" / ("server" if SERVER else "laptop")
 OUTPUT_DIR = BOT_DIR / "output"
 DOWNLOADS_DIR = Path.home() / "Downloads"
 FORM_URL = "https://pyautogui-demo.vercel.app"
-SEARCH_SECONDS = 30 if AUTO else 10
+SEARCH_SECONDS = 30 if SERVER else 10
 DOWNLOAD_SECONDS = 10
 
 # Same order as the fields in the form.
@@ -44,38 +48,47 @@ def show_result(heading, message, kind):
         show_dialog(heading, message, kind)
 
 
+def open_server_browser():
+    """Open the form in a new browser that closes when the bot ends."""
+    width, height = pyautogui.size()
+    command = [
+        shutil.which("google-chrome") or "chromium",
+        # Stops the "Can't update Chrome" popup, which steals the typing.
+        "--disable-background-networking",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--password-store=basic",
+        "--window-position=0,0",
+        f"--window-size={width},{height}",
+        FORM_URL,
+    ]
+    if os.geteuid() == 0:
+        command.insert(1, "--no-sandbox")  # Chrome refuses to run as root without it
+    browser = subprocess.Popen(
+        command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    atexit.register(browser.terminate)
+
+
 def open_form(pending_count):
     """B2: ask first, then open the form. Returns False if the user cancels."""
-    if AUTO:
-        subprocess.Popen(
-            [
-                "google-chrome",
-                # Stops the "Can't update Chrome" popup, which steals the typing.
-                "--disable-background-networking",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--password-store=basic",
-                "--window-position=0,0",
-                "--window-size=1920,1080",
-                FORM_URL,
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+    if not AUTO:
+        confirmed = show_dialog(
+            "Start the invoice bot?",
+            f"Pending invoices: {pending_count}\n\n"
+            "Do not touch the mouse or keyboard while it is running. "
+            "To stop it, move the mouse to a corner of the screen.",
+            kind="question",
+            ok_text="Start Bot",
+            cancel_text="Cancel",
         )
-        return True
+        if not confirmed:
+            return False
 
-    confirmed = show_dialog(
-        "Start the invoice bot?",
-        f"Pending invoices: {pending_count}\n\n"
-        "Do not touch the mouse or keyboard while it is running. "
-        "To stop it, move the mouse to a corner of the screen.",
-        kind="question",
-        ok_text="Start Bot",
-        cancel_text="Cancel",
-    )
-    if not confirmed:
-        return False
-    webbrowser.open(FORM_URL)
+    if SERVER:
+        open_server_browser()
+    else:
+        webbrowser.open(FORM_URL)
     return True
 
 

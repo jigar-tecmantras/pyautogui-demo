@@ -1,5 +1,5 @@
 invoice_no,customer,date,item,qty,rate,status
 INV-001,Rahul Traders,24-12-2026,Website Design,1,15000,done
-INV-002,Priya Stores,24-12-2026,Logo Design,2,3000,done
-INV-003,Amit Electronics,24-12-2026,SEO Service,1,8000,done
-INV-004,Gada Electronics,26-12-2026,TES Service,1,3000,done
+INV-002,Priya Stores,24-12-2026,Logo Design,2,3000
+INV-003,Amit Electronics,24-12-2026,SEO Service,1,8000
+INV-004,Gada Electronics,26-12-2026,TES Service,1,3000

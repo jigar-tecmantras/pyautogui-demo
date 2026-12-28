@@ -36,7 +36,10 @@ def show_dialog(heading, message, kind, ok_text="OK", cancel_text=None):
 
     badge = tk.Canvas(body, width=48, height=48, bg=WHITE, highlightthickness=0)
     badge.create_oval(2, 2, 46, 46, fill=color, outline=color)
-    badge.create_text(24, 24, text=icon, fill=WHITE, font=(FONT, 20, "bold"))
+    if icon == "✓":  # drawn, because some server fonts do not have it
+        badge.create_line(14, 25, 21, 32, 35, 17, fill=WHITE, width=4)
+    else:
+        badge.create_text(24, 24, text=icon, fill=WHITE, font=(FONT, 20, "bold"))
     badge.grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, 20))
 
     tk.Label(
